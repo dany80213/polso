@@ -12,8 +12,8 @@ struct QuickCameraView: View {
     var body: some View {
         ZStack {
             Color.black.ignoresSafeArea()
+            // Anteprima intera (senza ritaglio): quello che vedi è esattamente quello che viene scattato.
             CameraPreview(session: camera.session)
-                .ignoresSafeArea()
 
             VStack {
                 HStack {
@@ -165,7 +165,7 @@ struct CameraPreview: UIViewRepresentable {
     func makeUIView(context: Context) -> PreviewView {
         let view = PreviewView()
         view.previewLayer.session = session
-        view.previewLayer.videoGravity = .resizeAspectFill
+        view.previewLayer.videoGravity = .resizeAspect
         return view
     }
 

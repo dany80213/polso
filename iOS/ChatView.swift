@@ -54,7 +54,7 @@ struct ChatView: View {
             Task { await load(items) }
         }
         .fullScreenCover(isPresented: $showCamera) {
-            CameraPicker { addImage($0) }.ignoresSafeArea()
+            QuickCameraView { addImage($0) }
         }
         .fullScreenCover(item: $viewerAttachment) { ImageViewer(attachment: $0) }
         .sensoryFeedback(.impact(weight: .light), trigger: sendCount)

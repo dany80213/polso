@@ -220,7 +220,21 @@ enum PayloadBuilder {
             case .user:
                 var blocks: [JSONValue] = []
                 for attachment in message.attachments ?? [] {
-                    if let data = ImageStore.data(for: attachment.id) {
+                    if attachment.isPDF {
+                        if let data = ImageStore.data(for: attachment.id) {
+                            blocks.append([
+                                "type": "document",
+                                "title": .string(attachment.displayName),
+                                "source": [
+                                    "type": "base64",
+                                    "media_type": "application/pdf",
+                                    "data": .string(data.base64EncodedString()),
+                                ],
+                            ])
+                        } else {
+                            blocks.append(["type": "text", "text": "[PDF non disponibile su questo dispositivo]"])
+                        }
+                    } else if let data = ImageStore.data(for: attachment.id) {
                         blocks.append([
                             "type": "image",
                             "source": [

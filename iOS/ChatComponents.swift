@@ -1,6 +1,7 @@
 import SwiftUI
 import UIKit
 import AVFoundation
+import PDFKit
 
 // MARK: - Messaggi
 
@@ -11,7 +12,14 @@ struct UserMessageView: View {
     var body: some View {
         VStack(alignment: .trailing, spacing: 6) {
             if let attachments = message.attachments, !attachments.isEmpty {
-                AttachmentGrid(attachments: attachments, onTap: onImageTap)
+                let documents = attachments.filter(\.isPDF)
+                let images = attachments.filter { !$0.isPDF }
+                ForEach(documents) { document in
+                    DocumentChip(attachment: document).onTapGesture { onImageTap(document) }
+                }
+                if !images.isEmpty {
+                    AttachmentGrid(attachments: images, onTap: onImageTap)
+                }
             }
             if !message.text.isEmpty {
                 Text(MarkdownText.render(message.text))
@@ -112,6 +120,34 @@ struct TypingIndicator: View {
             }
             .padding(.vertical, 10)
         }
+    }
+}
+
+/// Etichetta di un documento PDF allegato a un messaggio.
+struct DocumentChip: View {
+    let attachment: Attachment
+
+    var body: some View {
+        HStack(spacing: 10) {
+            Image(systemName: "doc.richtext.fill")
+                .font(.title2)
+                .foregroundStyle(Theme.accent)
+            VStack(alignment: .leading, spacing: 1) {
+                Text(attachment.displayName)
+                    .font(.subheadline.weight(.medium))
+                    .lineLimit(2)
+                Text("PDF")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+        }
+        .padding(.horizontal, 14)
+        .padding(.vertical, 10)
+        .frame(maxWidth: 260, alignment: .leading)
+        .background(Theme.surface, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(Color.primary.opacity(0.1)))
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel("Documento PDF \(attachment.displayName)")
     }
 }
 
@@ -265,6 +301,7 @@ struct ChatInputBar: View {
     let isSending: Bool
     let onPhotos: () -> Void
     let onCamera: () -> Void
+    let onPDF: () -> Void
     let onSend: () -> Void
 
     @Namespace private var glassNamespace
@@ -368,6 +405,7 @@ struct ChatInputBar: View {
     private var attachMenu: some View {
         Menu {
             Button("Libreria foto", systemImage: "photo.on.rectangle", action: onPhotos)
+            Button("Allega un PDF", systemImage: "doc.richtext", action: onPDF)
             if AVCaptureDevice.default(for: .video) != nil {
                 Button("Scatta una foto", systemImage: "camera", action: onCamera)
             }
@@ -379,7 +417,7 @@ struct ChatInputBar: View {
                 .contentShape(Circle())
         }
         .disabled(pending.count >= 4)
-        .accessibilityLabel("Allega immagine")
+        .accessibilityLabel("Allega foto o documento")
     }
 
     private var thumbnails: some View {
@@ -402,7 +440,7 @@ struct ChatInputBar: View {
                                     .font(.system(size: 21))
                             }
                             .offset(x: 6, y: -6)
-                            .accessibilityLabel("Rimuovi immagine")
+                            .accessibilityLabel("Rimuovi allegato")
                         }
                         .transition(.scale(scale: 0.6).combined(with: .opacity))
                 }
@@ -432,6 +470,39 @@ struct ProminentActionStyle: ViewModifier {
 }
 
 // MARK: - Visualizzatore immagini e fotocamera
+
+/// Anteprima a schermo intero di un PDF allegato.
+struct PDFViewerScreen: View {
+    let attachment: Attachment
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        NavigationStack {
+            PDFKitView(url: ImageStore.url(for: attachment.id))
+                .ignoresSafeArea(edges: .bottom)
+                .navigationTitle(attachment.displayName)
+                .navigationBarTitleDisplayMode(.inline)
+                .toolbar {
+                    ToolbarItem(placement: .topBarTrailing) {
+                        Button("Fine") { dismiss() }
+                    }
+                }
+        }
+    }
+}
+
+struct PDFKitView: UIViewRepresentable {
+    let url: URL
+
+    func makeUIView(context: Context) -> PDFView {
+        let view = PDFView()
+        view.autoScales = true
+        view.document = PDFDocument(url: url)
+        return view
+    }
+
+    func updateUIView(_ view: PDFView, context: Context) {}
+}
 
 struct ImageViewer: View {
     let attachment: Attachment

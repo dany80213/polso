@@ -18,8 +18,11 @@ final class ImageStore {
         return dir
     }()
 
-    nonisolated static func url(for id: UUID) -> URL {
-        directory.appendingPathComponent(id.uuidString + ".jpg")
+    nonisolated static func url(for id: UUID, ext: String? = nil) -> URL {
+        if let ext { return directory.appendingPathComponent(id.uuidString + "." + ext) }
+        let pdf = directory.appendingPathComponent(id.uuidString + ".pdf")
+        if FileManager.default.fileExists(atPath: pdf.path) { return pdf }
+        return directory.appendingPathComponent(id.uuidString + ".jpg")
     }
 
     nonisolated static func exists(_ id: UUID) -> Bool {
@@ -44,10 +47,18 @@ final class ImageStore {
         return attachment
     }
 
+    /// Salva un documento PDF e restituisce l'allegato corrispondente.
+    func savePDF(_ data: Data, name: String) -> Attachment {
+        let attachment = Attachment(mediaType: "application/pdf", name: name)
+        try? data.write(to: Self.url(for: attachment.id, ext: "pdf"), options: .atomic)
+        version += 1
+        return attachment
+    }
+
     /// Salva un'immagine ricevuta dall'altro dispositivo.
     func store(_ data: Data, id: UUID) {
         guard !Self.exists(id) else { return }
-        try? data.write(to: Self.url(for: id), options: .atomic)
+        try? data.write(to: Self.url(for: id, ext: "jpg"), options: .atomic)
         version += 1
     }
 

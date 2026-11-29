@@ -1,5 +1,7 @@
 import PhotosUI
 import SwiftUI
+import UniformTypeIdentifiers
+import PDFKit
 
 struct ChatView: View {
     let conversationID: UUID
@@ -16,6 +18,8 @@ struct ChatView: View {
     @State private var photoItems: [PhotosPickerItem] = []
     @State private var showPhotos = false
     @State private var showCamera = false
+    @State private var showPDFImporter = false
+    @State private var attachmentError: String?
     @State private var viewerAttachment: Attachment?
     @State private var sendCount = 0
     @FocusState private var inputFocused: Bool
@@ -56,7 +60,19 @@ struct ChatView: View {
         .fullScreenCover(isPresented: $showCamera) {
             QuickCameraView { addImage($0) }
         }
-        .fullScreenCover(item: $viewerAttachment) { ImageViewer(attachment: $0) }
+        .fullScreenCover(item: $viewerAttachment) { attachment in
+            if attachment.isPDF { PDFViewerScreen(attachment: attachment) } else { ImageViewer(attachment: attachment) }
+        }
+        .fileImporter(isPresented: $showPDFImporter, allowedContentTypes: [.pdf]) { result in
+            if case .success(let url) = result { addPDF(url) }
+        }
+        .alert("Impossibile allegare il PDF", isPresented: Binding(
+            get: { attachmentError != nil }, set: { if !$0 { attachmentError = nil } }
+        )) {
+            Button("OK", role: .cancel) {}
+        } message: {
+            Text(attachmentError ?? "")
+        }
         .sensoryFeedback(.impact(weight: .light), trigger: sendCount)
         .sensoryFeedback(.success, trigger: lastAssistantID)
     }
@@ -134,6 +150,7 @@ struct ChatView: View {
                     isSending: chat.isSending(conversationID),
                     onPhotos: { showPhotos = true },
                     onCamera: { showCamera = true },
+                    onPDF: { showPDFImporter = true },
                     onSend: send
                 )
             }
@@ -226,6 +243,30 @@ struct ChatView: View {
             }
         }
         photoItems = []
+    }
+
+    /// Limiti dei PDF per l'API di Claude: 32 MB e 100 pagine.
+    private func addPDF(_ url: URL) {
+        guard pending.count < 4 else { attachmentError = "Puoi allegare al massimo 4 file per messaggio."; return }
+        let scoped = url.startAccessingSecurityScopedResource()
+        defer { if scoped { url.stopAccessingSecurityScopedResource() } }
+        guard let data = try? Data(contentsOf: url) else {
+            attachmentError = "Non riesco a leggere il file."
+            return
+        }
+        guard data.count <= 30_000_000 else {
+            attachmentError = "Il PDF supera i 30 MB."
+            return
+        }
+        guard let document = PDFDocument(data: data) else {
+            attachmentError = "Il file non sembra un PDF valido."
+            return
+        }
+        guard document.pageCount <= 100 else {
+            attachmentError = "Il PDF ha \(document.pageCount) pagine: il massimo è 100."
+            return
+        }
+        withAnimation(.snappy) { pending.append(ImageStore.shared.savePDF(data, name: url.lastPathComponent)) }
     }
 
     private func addImage(_ image: UIImage) {

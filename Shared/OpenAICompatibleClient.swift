@@ -127,11 +127,21 @@ extension PayloadBuilder {
                 guard !attachments.isEmpty else {
                     return ["role": "user", "content": .string(message.text)]
                 }
-                var parts: [JSONValue] = []
-                if !message.text.isEmpty {
-                    parts.append(["type": "text", "text": .string(message.text)])
+                // I PDF non sono accettati da questi servizi: se ne invia il testo estratto.
+                var documentText = ""
+                for attachment in attachments where attachment.isPDF {
+                    documentText += PDFText.block(for: attachment) + "\n\n"
                 }
-                for attachment in attachments {
+                let hasImages = attachments.contains { !$0.isPDF }
+                let fullText = documentText + message.text
+                guard hasImages else {
+                    return ["role": "user", "content": .string(fullText)]
+                }
+                var parts: [JSONValue] = []
+                if !fullText.isEmpty {
+                    parts.append(["type": "text", "text": .string(fullText)])
+                }
+                for attachment in attachments where !attachment.isPDF {
                     guard let data = ImageStore.data(for: attachment.id) else { continue }
                     let url = "data:\(attachment.mediaType);base64,\(data.base64EncodedString())"
                     parts.append(["type": "image_url", "image_url": ["url": .string(url)]])

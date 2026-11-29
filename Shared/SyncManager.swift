@@ -53,7 +53,7 @@ final class SyncManager: NSObject {
         for message in conversations.flatMap(\.messages) {
             for attachment in message.attachments ?? [] {
                 let key = attachment.id.uuidString
-                guard !(onlyNew && sent.contains(key)), ImageStore.exists(attachment.id) else { continue }
+                guard !attachment.isPDF, !(onlyNew && sent.contains(key)), ImageStore.exists(attachment.id) else { continue }
                 session?.transferFile(ImageStore.url(for: attachment.id), metadata: ["kind": "image", "id": key])
                 sent.insert(key)
             }

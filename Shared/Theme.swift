@@ -60,7 +60,15 @@ struct AttachmentImage: View {
 
     var body: some View {
         let _ = ImageStore.shared.version
-        if let image = ImageStore.image(for: attachment.id) {
+        if attachment.isPDF {
+            VStack(spacing: 4) {
+                Image(systemName: "doc.richtext.fill").font(.title2).foregroundStyle(Theme.accent)
+                Text(attachment.displayName).font(.caption2).lineLimit(2).multilineTextAlignment(.center)
+            }
+            .padding(6)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .background(Color.gray.opacity(0.2))
+        } else if let image = ImageStore.image(for: attachment.id) {
             Image(uiImage: image)
                 .resizable()
                 .aspectRatio(contentMode: contentMode)

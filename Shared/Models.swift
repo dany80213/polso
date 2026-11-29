@@ -44,6 +44,11 @@ struct ChatMessage: Codable, Identifiable, Hashable, Sendable {
 struct Attachment: Codable, Hashable, Sendable, Identifiable {
     var id = UUID()
     var mediaType = "image/jpeg"
+    /// Nome del file, usato per i documenti PDF.
+    var name: String? = nil
+
+    var isPDF: Bool { mediaType == "application/pdf" }
+    var displayName: String { name ?? (isPDF ? "Documento.pdf" : "Immagine") }
 }
 
 struct TokenUsage: Codable, Hashable, Sendable {
@@ -135,7 +140,9 @@ struct Conversation: Codable, Identifiable, Hashable, Sendable {
 
     var preview: String {
         guard let last = messages.last else { return "Nessun messaggio" }
-        if last.text.isEmpty && last.hasAttachments { return "Immagine" }
+        if last.text.isEmpty, let first = last.attachments?.first {
+            return first.isPDF ? "PDF · \(first.displayName)" : "Immagine"
+        }
         return last.text
     }
 }

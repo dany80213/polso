@@ -330,6 +330,8 @@ final class ChatService {
     let settings: SettingsStore
     /// Chat condivise: richieste mie in corso (per non contare due volte il testo in diretta).
     @ObservationIgnored var ownSharedRequests: Set<UUID> = []
+    /// Richieste interrotte dal blocco del telefono: riprendono quando l'app torna attiva.
+    @ObservationIgnored var interrupted: Set<UUID> = []
 
     init(store: ConversationStore, settings: SettingsStore) {
         self.store = store
@@ -378,10 +380,13 @@ final class ChatService {
 
         sending.insert(id)
         errors[id] = nil
+        interrupted.remove(id)
         streamingText[id] = ""
+        let keepAlive = KeepAlive("Risposta di Polso")
         defer {
             sending.remove(id)
             streamingText[id] = nil
+            keepAlive.end()
         }
 
         do {
@@ -392,8 +397,30 @@ final class ChatService {
             store.upsert(latest)
         } catch is CancellationError {
             errors[id] = "Richiesta annullata."
+        } catch where ConnectionDrop.matches(error) {
+            interrupted.insert(id)
+            errors[id] = ConnectionDrop.message
         } catch {
             errors[id] = error.localizedDescription
+        }
+    }
+
+    /// Quando l'app torna attiva: riprende le richieste interrotte dal blocco del telefono.
+    func resumeInterrupted() async {
+        let ids = interrupted
+        interrupted.removeAll()
+        for id in ids {
+            guard let conversation = store.conversation(id), !sending.contains(id) else { continue }
+            errors[id] = nil
+            if conversation.isShared {
+                // Il bridge ha continuato a rispondere: prima recupero la chat dal server.
+                await refreshShared(id)
+                if store.conversation(id)?.messages.last?.role == .user {
+                    await sendShared(nil, in: id)
+                }
+            } else if conversation.messages.last?.role == .user {
+                await generateReply(for: id)
+            }
         }
     }
 

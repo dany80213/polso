@@ -402,11 +402,14 @@ extension ChatService {
         ownSharedRequests.insert(id)
         sending.insert(id)
         errors[id] = nil
+        interrupted.remove(id)
         streamingText[id] = ""
+        let keepAlive = KeepAlive("Chat condivisa di Polso")
         defer {
             ownSharedRequests.remove(id)
             sending.remove(id)
             streamingText[id] = nil
+            keepAlive.end()
         }
 
         var payload: JSONValue?
@@ -457,6 +460,9 @@ extension ChatService {
             if answersWithOwnKey { try await answerWithOwnKey(in: id, room: room, client: client) }
         } catch is CancellationError {
             errors[id] = "Richiesta annullata."
+        } catch where ConnectionDrop.matches(error) {
+            interrupted.insert(id)
+            errors[id] = ConnectionDrop.message
         } catch {
             errors[id] = error.localizedDescription
         }

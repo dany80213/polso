@@ -26,7 +26,12 @@ struct PolsoApp: App {
                 .task { await settings.refreshModels() }
                 .onChange(of: scenePhase) { _, phase in
                     // Chat condivise: recupera quello che è arrivato mentre l'app era chiusa.
-                    if phase == .active { Task { await chat.refreshAllShared() } }
+                    if phase == .active {
+                        Task {
+                            await chat.refreshAllShared()
+                            await chat.resumeInterrupted()
+                        }
+                    }
                 }
         }
     }
